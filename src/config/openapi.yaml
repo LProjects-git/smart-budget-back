@@ -1,0 +1,215 @@
+openapi: 3.0.0
+info:
+  title: MyContacts Auth
+  version: 1.0.0
+  description: Documentation
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+paths:
+  /auth/register:
+    post:
+      summary: Add user
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  example: lina@example.com
+                password:
+                  type: string
+                  example: motdepassefort
+      responses:
+        '201':
+          description: User created
+        '400':
+          description: Email already used
+        '500':
+          description: Server error
+  
+  /auth/login:
+    post:
+      summary: Check user
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  example: lina@example.com
+                password:
+                  type: string
+                  example: motdepassefort
+      responses:
+        '200':
+          description: Connexion successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                    example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        '400':
+          description: Incorrect email or password
+        '500':
+          description: Server error
+          
+  /auth/protected:
+    get:
+      summary: Get user info
+      tags:
+        - Auth
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User info
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  _id:
+                    type: string
+                  email:
+                    type: string
+        '401':
+          description: Missing token
+        '403':
+          description: Invalid or expireed token
+
+  /api/transactions/analyze:
+    post:
+      summary: Analyser une dépense via l'IA (Groq)
+      tags:
+        - Transactions
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - text
+              properties:
+                text:
+                  type: string
+                  description: Phrase naturelle décrivant une ou plusieurs dépenses
+                  example: "Hier j'ai dépensé 12€ au Mcdo et ce matin 45€ d'essence"
+      responses:
+        '201':
+          description: Dépenses analysées et enregistrées avec succès
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        label: { type: string }
+                        amount: { type: number }
+                        category: { type: string }
+        '401':
+          description: Non autorisé (token manquant ou invalide)
+        '500':
+          description: Erreur lors de l'analyse IA ou sauvegarde DB
+          
+  /api/transactions:
+    get:
+      summary: Liste de toutes les transactions de l'utilisateur
+      tags:
+        - Transactions
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Liste des transactions récupérée
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    _id: { type: string }
+                    label: { type: string }
+                    amount: { type: number }
+                    category: { type: string }
+                    date: { type: string, format: date-time }
+
+  /api/transactions/stats:
+    get:
+      summary: Obtenir les totaux par catégorie (pour graphiques)
+      tags:
+        - Transactions
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Statistiques calculées
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    _id: { type: string, description: "Nom de la catégorie" }
+                    totalAmount: { type: number }
+                    count: { type: number }
+
+  /api/transactions/{id}:
+    delete:
+      summary: Supprimer une transaction spécifique
+      tags:
+        - Transactions
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: L'ID MongoDB de la transaction à supprimer
+          schema:
+            type: string
+            example: 65f1234567890abcdef12345
+      responses:
+        '200':
+          description: Transaction supprimée avec succès
+        '401':
+          description: Non autorisé (token manquant)
+        '404':
+          description: Transaction non trouvée
+        '500':
+          description: Erreur serveur lors de la suppression
